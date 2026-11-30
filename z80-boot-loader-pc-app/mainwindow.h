@@ -34,6 +34,7 @@ private:
     QTimer listUsbTimer;
 
     QTimer *serialTimeoutTimer;
+    QTimer *updateRcvTextTimer;
     QTimer *sendDataTimer;
 
     QByteArray receiveArray;
@@ -43,7 +44,10 @@ private:
     QList<QSerialPortInfo> portListLast;
 
     void comPortListRfsh();
+    void sendLine();
 protected:
     bool eventFilter( QObject *o, QEvent *e );
+private slots:
+    void TOUpper(QString);
 };
 #endif // MAINWINDOW_H

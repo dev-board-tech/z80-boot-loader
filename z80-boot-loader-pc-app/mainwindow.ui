@@ -6,20 +6,20 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>586</width>
-    <height>437</height>
+    <width>565</width>
+    <height>640</height>
    </rect>
   </property>
   <property name="minimumSize">
    <size>
-    <width>586</width>
-    <height>437</height>
+    <width>565</width>
+    <height>640</height>
    </size>
   </property>
   <property name="maximumSize">
    <size>
-    <width>586</width>
-    <height>437</height>
+    <width>565</width>
+    <height>640</height>
    </size>
   </property>
   <property name="windowTitle">
@@ -66,22 +66,6 @@
      <string>Open file</string>
     </property>
    </widget>
-   <widget class="QLabel" name="label_FilePath">
-    <property name="geometry">
-     <rect>
-      <x>140</x>
-      <y>20</y>
-      <width>421</width>
-      <height>31</height>
-     </rect>
-    </property>
-    <property name="text">
-     <string/>
-    </property>
-    <property name="wordWrap">
-     <bool>true</bool>
-    </property>
-   </widget>
    <widget class="QPushButton" name="pushButton_Upload">
     <property name="geometry">
      <rect>
@@ -100,7 +84,7 @@
      <rect>
       <x>130</x>
       <y>120</y>
-      <width>431</width>
+      <width>411</width>
       <height>31</height>
      </rect>
     </property>
@@ -116,9 +100,14 @@
      <rect>
       <x>20</x>
       <y>160</y>
-      <width>541</width>
-      <height>221</height>
+      <width>526</width>
+      <height>361</height>
      </rect>
+    </property>
+    <property name="font">
+     <font>
+      <family>Noto Sans Mono</family>
+     </font>
     </property>
     <property name="undoRedoEnabled">
      <bool>false</bool>
@@ -133,7 +122,7 @@
    <widget class="QPushButton" name="pushButton_Clear">
     <property name="geometry">
      <rect>
-      <x>460</x>
+      <x>450</x>
       <y>70</y>
       <width>88</width>
       <height>26</height>
@@ -143,14 +132,81 @@
      <string>Clear</string>
     </property>
    </widget>
+   <widget class="QPushButton" name="pushButton_Send">
+    <property name="geometry">
+     <rect>
+      <x>440</x>
+      <y>530</y>
+      <width>101</width>
+      <height>26</height>
+     </rect>
+    </property>
+    <property name="text">
+     <string>Send</string>
+    </property>
+   </widget>
+   <widget class="QLineEdit" name="lineEdit_TextLine">
+    <property name="geometry">
+     <rect>
+      <x>20</x>
+      <y>530</y>
+      <width>401</width>
+      <height>26</height>
+     </rect>
+    </property>
+    <property name="font">
+     <font>
+      <family>Noto Sans Mono</family>
+     </font>
+    </property>
+   </widget>
+   <widget class="QComboBox" name="comboBox_TransformSend">
+    <property name="geometry">
+     <rect>
+      <x>20</x>
+      <y>560</y>
+      <width>131</width>
+      <height>31</height>
+     </rect>
+    </property>
+    <property name="currentText">
+     <string/>
+    </property>
+   </widget>
+   <widget class="QPushButton" name="pushButton_PasteFromClipboard">
+    <property name="geometry">
+     <rect>
+      <x>380</x>
+      <y>560</y>
+      <width>161</width>
+      <height>31</height>
+     </rect>
+    </property>
+    <property name="text">
+     <string>Paste From Clipboard</string>
+    </property>
+   </widget>
+   <widget class="QComboBox" name="comboBox_FilePath">
+    <property name="geometry">
+     <rect>
+      <x>140</x>
+      <y>20</y>
+      <width>401</width>
+      <height>31</height>
+     </rect>
+    </property>
+    <property name="editable">
+     <bool>false</bool>
+    </property>
+   </widget>
   </widget>
   <widget class="QMenuBar" name="menubar">
    <property name="geometry">
     <rect>
      <x>0</x>
      <y>0</y>
-     <width>586</width>
-     <height>23</height>
+     <width>565</width>
+     <height>20</height>
     </rect>
    </property>
   </widget>

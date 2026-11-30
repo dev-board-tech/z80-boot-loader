@@ -6,6 +6,12 @@
 #include <QDir>
 #include <QFile>
 #include <QKeyEvent>
+#include <QScrollBar>
+#include <QGuiApplication>
+#include <QClipboard>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QJsonArray>
 
 void MainWindow::comPortListRfsh() {
     QString t = ui->comboBox_Port->currentText();
@@ -20,6 +26,13 @@ void MainWindow::comPortListRfsh() {
     ui->comboBox_Port->setCurrentText(t);
 }
 
+void MainWindow::sendLine() {
+    if(serial->isOpen()) {
+        serial->write(ui->lineEdit_TextLine->text().toLocal8Bit() + "\r");
+    }
+    ui->lineEdit_TextLine->clear();
+}
+
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
     , ui(new Ui::MainWindow) {
@@ -31,10 +44,37 @@ MainWindow::MainWindow(QWidget *parent)
 
     serialTimeoutTimer = new QTimer;
     serialTimeoutTimer->setInterval(10);
+    updateRcvTextTimer = new QTimer;
+    updateRcvTextTimer->setInterval(10);
+    updateRcvTextTimer->start();
     sendDataTimer = new QTimer;
     sendDataTimer->setInterval(1);
     serial = new QSerialPort();
     sendState_e = SEND_STATE_IDLE;
+
+    ui->pushButton_Clear->setEnabled(false);
+    ui->pushButton_Upload->setEnabled(false);
+    ui->pushButton_Send->setEnabled(false);
+    ui->lineEdit_TextLine->setInputMethodHints(Qt::InputMethodHint::ImhUppercaseOnly);
+
+    ui->comboBox_TransformSend->addItems(QStringList({"NONE", "UPPERCASE", "LOWERCASE"}));
+
+    QString stringHistoryJson;
+    QFile fileHistory;
+    fileHistory.setFileName("history.json");
+    if(fileHistory.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        stringHistoryJson = fileHistory.readAll();
+        fileHistory.close();
+        QJsonDocument d = QJsonDocument::fromJson(stringHistoryJson.toUtf8());
+        QStringList slstOptions(d["history"].toVariant().toStringList());
+        ui->comboBox_FilePath->addItems(slstOptions);
+        ui->comboBox_FilePath->setCurrentIndex(d["selected"].toInt());
+        ui->comboBox_TransformSend->setCurrentIndex(d["transform_mode"].toInt());
+    }/* else {
+        fileHistory.open(QIODevice::WriteOnly | QIODevice::Text);
+        fileHistory.write("{\n\t\"history\": []\n}");
+        fileHistory.close();
+    }*/
 
     listUsbTimer.setInterval(1000);
     listUsbTimer.start();
@@ -58,6 +98,23 @@ MainWindow::MainWindow(QWidget *parent)
             comPortListRfsh();
         }
     });
+
+    connect(updateRcvTextTimer, &QTimer::timeout, this, [this]() {
+        if(serialTimeoutTimer->isActive() && ui->pushButton_Send->isEnabled()) {
+            QString tmpRcvTxt(receiveArray);
+            tmpRcvTxt = tmpRcvTxt.replace("\n\r", "\r");
+            tmpRcvTxt = tmpRcvTxt.replace("\r\n", "\r");
+            int a = ui->plainTextEdit->toPlainText().lastIndexOf("|");
+            if(a == 0) {
+                ui->plainTextEdit->setPlainText(tmpRcvTxt + "|");
+            } else {
+                ui->plainTextEdit->setPlainText(ui->plainTextEdit->toPlainText().mid(0, a) + tmpRcvTxt + "|");
+            }
+            ui->plainTextEdit->verticalScrollBar()->setValue(ui->plainTextEdit->verticalScrollBar()->maximum());
+            receiveArray.clear();
+        }
+    });
+
     connect(serialTimeoutTimer, &QTimer::timeout, this, [this]() {
         serialTimeoutTimer->stop();
         QString tmpRcvTxt(receiveArray);
@@ -70,6 +127,7 @@ MainWindow::MainWindow(QWidget *parent)
             } else {
                 ui->plainTextEdit->setPlainText(ui->plainTextEdit->toPlainText().mid(0, a) + tmpRcvTxt + "|");
             }
+            ui->plainTextEdit->verticalScrollBar()->setValue(ui->plainTextEdit->verticalScrollBar()->maximum());
         } else if(tmpRcvTxt.contains("Waiting for upload") && sendState_e == SEND_STATE_RESET_WAIT) {
             sendState_e = SEND_STATE_SEND_DATA;
         }
@@ -89,6 +147,8 @@ MainWindow::MainWindow(QWidget *parent)
             if(remLen <= 0) {
                 serial->write("\r");
                 sendState_e = SEND_STATE_IDLE;
+                ui->pushButton_Send->setEnabled(true);
+                ui->pushButton_PasteFromClipboard->setEnabled(true);
                 return;
             }
             tmp = dataToSend.mid(dataToSendPtr, remLen);
@@ -123,18 +183,29 @@ MainWindow::MainWindow(QWidget *parent)
             ui->plainTextEdit->clear();
             ui->plainTextEdit->setPlainText("|");
             ui->comboBox_Port->setEnabled(false);
+            ui->pushButton_Clear->setEnabled(true);
+            ui->pushButton_Upload->setEnabled(true);
+            ui->pushButton_Send->setEnabled(true);
+            ui->pushButton_PasteFromClipboard->setEnabled(true);
         } else {
             ui->pushButton_Connect->setText("Open");
             serial->close();
             ui->comboBox_Port->setEnabled(true);
+            ui->pushButton_Clear->setEnabled(false);
+            ui->pushButton_Upload->setEnabled(false);
+            ui->pushButton_Send->setEnabled(false);
+            ui->pushButton_PasteFromClipboard->setEnabled(false);
         }
     });
 
     connect(ui->pushButton_OpenFile, &QPushButton::clicked, this, [this]() {
-        QString filePath(QFileDialog::getOpenFileName(this,
-                                                      tr("Open Binary file"), "", tr("Binary Files (*.bin)")));
+        QString filePath(QFileDialog::getOpenFileName(this, tr("Open Binary file"), "", tr("Binary Files (*.bin)")));
         if(filePath.length() != 0) {
-            ui->label_FilePath->setText(filePath);
+            if(ui->comboBox_FilePath->findText(filePath) >= 0) {
+                return;
+            }
+            ui->comboBox_FilePath->addItem(filePath);
+            ui->comboBox_FilePath->setCurrentText(filePath);
         }
     });
 
@@ -142,7 +213,7 @@ MainWindow::MainWindow(QWidget *parent)
         if(sendState_e != SEND_STATE_IDLE) {
             return;
         }
-        QFile f(ui->label_FilePath->text());
+        QFile f(ui->comboBox_FilePath->currentText());
         if(!f.open(QIODevice::ReadOnly)) {
             QMessageBox messageBox;
             messageBox.critical(0,"Error","Can't open file:\r" + f.errorString());
@@ -155,17 +226,63 @@ MainWindow::MainWindow(QWidget *parent)
         sendState_e = SEND_STATE_RESET;
         sendDataTimer->setInterval(1);
         sendDataTimer->start();
+        ui->pushButton_Send->setEnabled(false);
+        ui->pushButton_PasteFromClipboard->setEnabled(false);
         f.close();
     });
     connect(ui->pushButton_Clear, &QPushButton::clicked, this, [this]() {
         ui->plainTextEdit->clear();
     });
+
+    connect(ui->pushButton_Send, &QPushButton::clicked, this, [this]() {
+        sendLine();
+    });
+
+    connect(ui->lineEdit_TextLine, &QLineEdit::returnPressed, this, [this]() {
+        sendLine();
+    });
+
+    connect(ui->pushButton_PasteFromClipboard, &QPushButton::clicked, this, [this]() {
+        if(serial->isOpen()) {
+            const QClipboard *clipboard = QGuiApplication::clipboard();
+            QString plainText = clipboard->text(QClipboard::Clipboard);
+            plainText = plainText.replace("\n", "\r");
+            serial->write(plainText.toLocal8Bit() + "\r");
+        }
+    });
+
+    connect(ui->lineEdit_TextLine ,SIGNAL(textEdited(QString)), this, SLOT(TOUpper(QString)));
 }
 
 MainWindow::~MainWindow() {
-    if (serial->isOpen())
+    if (serial->isOpen()) {
         serial->close();
+    }
+    QFile fileHistory;
+    fileHistory.setFileName("history.json");
+    fileHistory.remove();
+    if(fileHistory.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        QJsonArray array;
+        for (int index = 0; index < ui->comboBox_FilePath->count(); index++) {
+            array.append(ui->comboBox_FilePath->itemText(index));
+        }
+        QJsonObject o;
+        o["history"] = array;
+        o["selected"] = ui->comboBox_FilePath->currentIndex();
+        o["transform_mode"] = ui->comboBox_TransformSend->currentIndex();
+        QJsonDocument d(o);
+        fileHistory.write(d.toJson(QJsonDocument::Indented));
+        fileHistory.close();
+    }
     delete ui;
+}
+
+void MainWindow::TOUpper(QString txt) {
+    if(ui->comboBox_TransformSend->currentIndex() == 1) {
+        ui->lineEdit_TextLine->setText(txt.toUpper());
+    } else if(ui->comboBox_TransformSend->currentIndex() == 2) {
+        ui->lineEdit_TextLine->setText(txt.toLower());
+    }
 }
 
 bool MainWindow::eventFilter( QObject *o, QEvent *e ) {

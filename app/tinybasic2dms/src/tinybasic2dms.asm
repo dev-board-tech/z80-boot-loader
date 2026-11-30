@@ -1755,6 +1755,9 @@ PATLOP:
         SUB A
         LD DE,MSG2
         CALL PRTSTG
+        SUB A
+        LD DE,MSG3
+        CALL PRTSTG
         LD HL,START
         LD (RANPNT),HL
         LD HL,TXTBGN
@@ -1802,9 +1805,11 @@ CI1:
         JP RSTART                       ;YES, RESTART TBI
 
 
-MSG1:   DEFB   ESC,"[2J",ESC,"[H"         ;SCREEN CLEAR
+MSG1:   ;DEFB   ESC,"[2J",ESC,"[H"         ;SCREEN CLEAR
         DEFB   "Z80 TINY BASIC 2.0g",CR       ;BOOT MESSAGE
 MSG2:   DEFB   "PORTED BY DOUG GABBARD, 2017",CR
+
+MSG3:   DEFB   "LIST, RUN, NEW\nNEXT, LET, IF, GOTO, GOSUB, RETURN, REM, FOR, INPUT, PRINT, STOP,\nRND, ABS, SIZE,\nTO,\nSTEP",CR
 
 ;*************************************************************
 ;
@@ -1949,7 +1954,7 @@ SERIAL_INIT:
 
 		;LD A, SIO_REG5 ;write into WR0: select WR5
 		;OUT (SerialPort + 1), A
-		;LD A, SIO_REG5_TX_CHAR_LEN_8BIT_bm | SIO_REG5_TX_ENABLE_bm | SIO_REG5_RTS_bm ;DTR active, TX 8bit, BREAK off, TX on, RTS inactive
+		;LD A, SIO_REG5_TX_CHAR_LEN_8BIT_bm | SIO_REG5_TX_ENABLE_bm | SIO_REG5_RTS_bm ;DTR active, TX 8bit, BREAK off, TX on, RTS active
 		;OUT (SerialPort + 1), A
 
 		;LD A, SIO_REG1 ;write into WR0: select WR1
@@ -1962,6 +1967,7 @@ SERIAL_INIT:
 		;OUT (SerialPort + 1), A
 		;LD A, SIO_REG3_RX_CHAR_LEN_8BIT_bm | SIO_REG3_RX_ENABLE_bm ; 0C1h ;RX 8bit, auto enable off, RX on
 		;OUT (SerialPort + 1), A
+		call RTS_OFF
 		RET
 ;-------------------------------------------------------------------------------
 TX_RDY:
@@ -1974,6 +1980,21 @@ TX_EMP:
 		JP z,TX_EMP
 		RET
 ;-------------------------------------------------------------------------------
+RTS_OFF:
+	LD A, SIO_REG5 ;write into WR0: select WR5
+	OUT (SerialPort + 1), A
+	LD A, SIO_REG5_TX_CHAR_LEN_8BIT_bm | SIO_REG5_TX_ENABLE_bm; | SIO_REG5_RTS_bm DTR active, TX 8bit, BREAK off, TX on, RTS active
+	OUT (SerialPort + 1), A
+	ret
+
+RTS_ON:
+	LD A, SIO_REG5 ;write into WR0: select WR5
+	OUT (SerialPort + 1), A
+	LD A, SIO_REG5_TX_CHAR_LEN_8BIT_bm | SIO_REG5_TX_ENABLE_bm | SIO_REG5_RTS_bm ;DTR active, TX 8bit, BREAK off, TX on, RTS active
+	OUT (SerialPort + 1), A
+	ret
+
+
 RX_RDY:
 		; This routine is for checkif if a character is available over
 		; serial. If a character is available, it returns to the calling
@@ -1981,11 +2002,13 @@ RX_RDY:
 		; However, if a character is not available, it returns with the
 		; Z-flag set.
 
+		call RTS_ON
 		XOR a ;clear a, write into WR0: select RR0
 		OUT (SerialPort + 1),a
 		IN a,(SerialPort + 1) ;read RRx
 		BIT 0,a
 		RET z
+		call RTS_OFF
 		IN a, (SerialPort)
 		RET
 ;-------------------------------------------------------------------------------

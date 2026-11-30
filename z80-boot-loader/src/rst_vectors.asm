@@ -4,15 +4,17 @@ INCLUDE "boot.asm"
 SECTION RST_VECTORS
 rst_vector_0:
 	jp boot
-RESET:
+RESET_TO_APP:
 	ld a, (MMU_RAM_ADDR >> 14) + 0
 	out (IO_MMU_BANK_0), a
 	rst 0
 os_syscall:
 rst_vector_8:
-	ld a, (MMU_RAM_ADDR >> 14) + 0
-	out (IO_MMU_BANK_0), a
-	rst 0
+	nop
+	nop
+	nop
+	nop
+	nop
 	nop
 	nop
 	nop

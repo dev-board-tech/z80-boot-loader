@@ -24,18 +24,8 @@ DEFW 0
 
 SECTION LOADER
 
-;NEW_LINE_STR:
-;DEFB "\r\n\0"
-;SET_SCREEN_SIZE_STR:
-;DEFB "\e[8;64;128t"
-;CLEAR_SCREEN_STR:
-;DEFB "\ec"
-;CLEAR_BACKLOG_STR:
-;DEFB "\e[3J\0"
-START_MSG_STR:
-DEFB "Waiting for upload\r\n\0"
-
 boot:
+	di
 	MMU_INIT()
 	MMU_SET_ADDR(MMU_RAM_ADDR + MMU_RAM_SIZE - MMU_PAGE_SIZE, IO_MMU_BANK_1)
 	MMU_SET_ADDR(MMU_RAM_ADDR + (MMU_PAGE_SIZE * 0), IO_MMU_BANK_2)
@@ -60,11 +50,7 @@ BOOT_INIT_SIO:
 BOOT_INIT_SIOA:	
 	SIO_INIT(SIO_BASE_ADDR, 0, SIO_DEG4_CLOCK_MODE_X32_m, SIO_DEG3_RX_CHAR_LEN_8BIT_m, SIO_DEG5_TX_CHAR_LEN_8BIT_m, SIOA_ADDRESS)
 	
-BOOT_INIT_SET_SCREEN_SIZE:	
-	BOARD_LOAD_IO_ADDR(SIOA_ADDRESS)
-BOOT_INIT_PRINT_START_MSG:	
-	ld hl, START_MSG_STR
-	call sio_PrintStr
+	SIO_PRINT_STR(SIOA_ADDRESS, 0, "Waiting for upload\r\n\0")
 
 loop:
 	BOARD_LOAD_IO_ADDR(SIOA_ADDRESS)
@@ -76,6 +62,14 @@ charRecv1_Ret:
 charRecv2_Ret:
 	jr loop
 	
+; Self reset
+charRecv_R:
+	rst 0
+
+; Jump to the application
+charRecv_Enter:
+	jp RESET_TO_APP
+
 charRecv1:
 	cp a, '\r'
 	jr z, charRecv_Enter
@@ -142,14 +136,6 @@ errorMessage:
 	scf
 	ret
 
-; Self reset
-charRecv_R:
-	rst 0
-	ret
-
-; Jump to the application
-charRecv_Enter:
-	jp RESET
 
 
 
